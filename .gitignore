@@ -1,0 +1,27 @@
+# Build artifacts
+*.bin
+*.elf
+*.hex
+*.map
+*.o
+*.d
+*.lst
+
+# Arduino IDE
+*.ino.cpp
+*.ino.d
+*.ino.o
+
+# PlatformIO
+.pio/
+
+# VS Code
+.vscode/
+
+# macOS
+ds_store
+.DS_Store
+
+# Upload tools
+build/
+data/
