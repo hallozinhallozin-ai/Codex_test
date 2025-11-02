@@ -112,9 +112,16 @@ const createSampleAlerts = () => {
 const state = {
   session: null,
   weightTimer: null,
+  fitnessTimer: null,
   history: createSampleHistory(),
   alerts: createSampleAlerts(),
   filter: "all",
+  userWeight: 75,
+  calories: 0,
+  watts: 0,
+  currentSpeed: 0,
+  wattsSum: 0,
+  wattsCount: 0,
 };
 
 const refs = {
@@ -122,6 +129,7 @@ const refs = {
   resetForm: document.getElementById("resetForm"),
   limitInput: document.getElementById("limit"),
   tareInput: document.getElementById("tare"),
+  userWeightInput: document.getElementById("userWeight"),
   currentWeight: document.getElementById("currentWeight"),
   weightLimit: document.getElementById("weightLimit"),
   gaugeProgress: document.getElementById("gaugeProgress"),
@@ -140,10 +148,76 @@ const refs = {
   alertsList: document.getElementById("alertsList"),
   clearAlerts: document.getElementById("clearAlerts"),
   navLinks: document.querySelectorAll(".nav__link"),
+  caloriesValue: document.getElementById("caloriesValue"),
+  wattsValue: document.getElementById("wattsValue"),
 };
 
 const gaugeLength = refs.gaugeProgress.getTotalLength();
 refs.gaugeProgress.style.strokeDasharray = `0 ${gaugeLength}`;
+
+const getMET = (speedKmH) => {
+  if (speedKmH < 16) return 4.0;
+  if (speedKmH < 19) return 6.0;
+  if (speedKmH < 22) return 8.0;
+  return 10.0;
+};
+
+const calculatePower = (speedKmH) => {
+  const speedMs = speedKmH / 3.6;
+  return 0.5 * Math.pow(speedMs, 3) + 3.5 * speedMs;
+};
+
+const updateFitnessMetrics = () => {
+  refs.caloriesValue.textContent = `${Math.round(state.calories)} ккал`;
+  refs.wattsValue.textContent = `${Math.round(state.watts)} Вт`;
+};
+
+const resetFitnessMetrics = () => {
+  state.calories = 0;
+  state.watts = 0;
+  state.currentSpeed = 0;
+  state.wattsSum = 0;
+  state.wattsCount = 0;
+  updateFitnessMetrics();
+};
+
+const simulateSpeed = () => {
+  const baseSpeed = 15 + Math.random() * 10;
+  const variation = Math.sin(Date.now() / 10000) * 3;
+  return Math.max(0, baseSpeed + variation);
+};
+
+const calculateFitness = () => {
+  if (!state.session) return;
+  
+  state.currentSpeed = simulateSpeed();
+  
+  const met = getMET(state.currentSpeed);
+  const caloriesPerSecond = (met * state.userWeight) / 3600;
+  state.calories += caloriesPerSecond;
+  
+  const currentPower = calculatePower(state.currentSpeed);
+  state.wattsSum += currentPower;
+  state.wattsCount += 1;
+  state.watts = state.wattsSum / state.wattsCount;
+  
+  updateFitnessMetrics();
+};
+
+const startFitnessTracking = () => {
+  if (state.fitnessTimer) {
+    clearInterval(state.fitnessTimer);
+  }
+  resetFitnessMetrics();
+  state.fitnessTimer = setInterval(calculateFitness, 1000);
+};
+
+const stopFitnessTracking = () => {
+  if (state.fitnessTimer) {
+    clearInterval(state.fitnessTimer);
+    state.fitnessTimer = null;
+  }
+};
 
 const updateBadge = (mode) => {
   const map = {
@@ -249,12 +323,14 @@ const pushAlert = (text, level = "info") => {
 };
 
 const resetMetrics = () => {
+  stopFitnessTracking();
   refs.sessionId.textContent = "—";
   refs.sessionStart.textContent = "—";
   refs.grossWeight.textContent = "0 кг";
   refs.netWeight.textContent = "0 кг";
   refs.tareWeight.textContent = "0 кг";
   updateGauge(0, Number(refs.limitInput.value) || 40000);
+  resetFitnessMetrics();
 };
 
 const stopSimulation = () => {
@@ -296,6 +372,12 @@ const startSession = () => {
   const data = new FormData(refs.form);
   const tare = Number(data.get("tare")) || 0;
   const limit = Number(data.get("limit")) || 40000;
+  const weightValue = Number(refs.userWeightInput.value);
+  if (!Number.isNaN(weightValue) && weightValue > 0) {
+    state.userWeight = Math.min(Math.max(weightValue, 30), 200);
+  }
+  refs.userWeightInput.value = state.userWeight;
+
   const session = {
     id: `WS-${Math.floor(Math.random() * 100000)}`,
     plate: (data.get("plate") || "").toUpperCase(),
@@ -318,12 +400,14 @@ const startSession = () => {
   refs.startBtn.disabled = true;
   refs.completeBtn.disabled = false;
   simulateWeight();
+  startFitnessTracking();
   pushAlert(`Начато взвешивание ${session.plate} (${session.id})`);
 };
 
 const finishSession = () => {
   if (!state.session) return;
   stopSimulation();
+  stopFitnessTracking();
   const session = state.session;
   const gross = Math.round(session.currentWeight || session.targetGross);
   const tare = session.tare || 0;
@@ -428,6 +512,15 @@ const init = () => {
   renderAlerts();
   updateBadge("idle");
   initNavigation();
+
+  refs.userWeightInput.value = state.userWeight;
+  refs.userWeightInput.addEventListener("change", (event) => {
+    const value = Number(event.target.value);
+    if (!Number.isNaN(value) && value > 0) {
+      state.userWeight = Math.min(Math.max(value, 30), 200);
+    }
+    refs.userWeightInput.value = state.userWeight;
+  });
 
   refs.startBtn.addEventListener("click", startSession);
   refs.completeBtn.addEventListener("click", finishSession);
