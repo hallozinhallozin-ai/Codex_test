@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Workout API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button.danger {
+            background: #dc3545;
+        }
+        button.danger:hover {
+            background: #c82333;
+        }
+        input {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 150px;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        .form-group {
+            margin: 10px 0;
+        }
+        label {
+            display: inline-block;
+            width: 150px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🏋️ Workout API Test</h1>
+
+    <div class="card">
+        <h2>Сохранить тренировку</h2>
+        <div class="form-group">
+            <label>Длительность (сек):</label>
+            <input type="number" id="duration" value="3600">
+        </div>
+        <div class="form-group">
+            <label>Дистанция (км):</label>
+            <input type="number" step="0.1" id="distance" value="15.5">
+        </div>
+        <div class="form-group">
+            <label>Средняя скорость:</label>
+            <input type="number" step="0.1" id="avgSpeed" value="25.3">
+        </div>
+        <div class="form-group">
+            <label>Макс. скорость:</label>
+            <input type="number" step="0.1" id="maxSpeed" value="38.7">
+        </div>
+        <div class="form-group">
+            <label>Калории:</label>
+            <input type="number" id="calories" value="450">
+        </div>
+        <div class="form-group">
+            <label>Средняя мощность:</label>
+            <input type="number" id="avgWatts" value="180">
+        </div>
+        <button onclick="saveWorkout()">💾 Сохранить</button>
+    </div>
+
+    <div class="card">
+        <h2>История тренировок</h2>
+        <button onclick="loadHistory()">🔄 Загрузить</button>
+        <button class="danger" onclick="clearHistory()">🗑️ Очистить</button>
+        <pre id="historyOutput">Нажмите "Загрузить" для получения данных...</pre>
+    </div>
+
+    <div class="card">
+        <h2>Лог операций</h2>
+        <pre id="logOutput"></pre>
+    </div>
+
+    <script>
+        function log(message) {
+            const logEl = document.getElementById('logOutput');
+            const timestamp = new Date().toLocaleTimeString();
+            logEl.textContent = `[${timestamp}] ${message}\n` + logEl.textContent;
+        }
+
+        async function saveWorkout() {
+            const workout = {
+                durationMs: parseInt(document.getElementById('duration').value) * 1000,
+                distanceKm: parseFloat(document.getElementById('distance').value),
+                avgSpeedKmh: parseFloat(document.getElementById('avgSpeed').value),
+                maxSpeedKmh: parseFloat(document.getElementById('maxSpeed').value),
+                calories: parseInt(document.getElementById('calories').value),
+                avgWatts: parseInt(document.getElementById('avgWatts').value)
+            };
+
+            try {
+                const response = await fetch('/api/save_workout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(workout)
+                });
+                const result = await response.json();
+                log(`✅ Тренировка сохранена: ${result.message}`);
+                loadHistory();
+            } catch (error) {
+                log(`❌ Ошибка сохранения: ${error.message}`);
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch('/api/history');
+                const workouts = await response.json();
+                const output = document.getElementById('historyOutput');
+                output.textContent = JSON.stringify(workouts, null, 2);
+                log(`✅ Загружено ${workouts.length} тренировок`);
+            } catch (error) {
+                log(`❌ Ошибка загрузки: ${error.message}`);
+            }
+        }
+
+        async function clearHistory() {
+            if (!confirm('Вы уверены, что хотите очистить всю историю?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/clear_history', {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                log(`✅ История очищена: ${result.message}`);
+                loadHistory();
+            } catch (error) {
+                log(`❌ Ошибка очистки: ${error.message}`);
+            }
+        }
+
+        window.addEventListener('load', () => {
+            log('📱 Приложение готово');
+        });
+    </script>
+</body>
+</html>
